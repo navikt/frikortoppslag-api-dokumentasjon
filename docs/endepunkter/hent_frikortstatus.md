@@ -9,6 +9,9 @@ Fritak gjelder hvis borgeren har innvilget frikort for det kalenderåret tjenest
 !!! warning "Krav: cache svar på klientsiden"
     For å unngå unødvendige, duplikate oppslag skal svar caches på klientsiden. Se [Caching og duplikate oppslag](#caching-og-duplikate-oppslag).
 
+!!! note "Oppslag gjort av hjelpepersonell"
+    Ved personlig avtale må den innloggede brukeren være behandleren selv. Skal helsesekretærer eller annet hjelpepersonell gjøre oppslag, bruk [Hent egenandelsfritakstatus – leverandørtilgang](hent_frikortstatus_leverandortilgang.md). Se [Velg riktig API](../index.md#velg-riktig-api).
+
 
 ---
 

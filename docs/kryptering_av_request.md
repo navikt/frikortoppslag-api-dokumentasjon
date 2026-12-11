@@ -34,6 +34,17 @@ Lag JSON-objektet som skal krypteres, f.eks.:
 }
 ```
 
+Ved [leverandørtilgang](endepunkter/hent_frikortstatus_leverandortilgang.md) skal payloaden i tillegg inneholde `behandlerIdent`:
+
+```json
+{
+  "borgerIdent": "12345678901",
+  "tjenestetypeKode": "LE",
+  "tjenestedato": "2026-06-15",
+  "behandlerIdent": "10987654321"
+}
+```
+
 ### 3. Krypter med JWE
 
 Krypter JSON-payloaden til en **JWE Compact Serialization**-streng med følgende header-parametre:
@@ -54,7 +65,7 @@ Resultatet er en streng med fem Base64url-kodede deler separert med punktum:
 
 ### 4. Send request
 
-Send JWE-strengen som request-body med `Content-Type: application/jose`:
+Send JWE-strengen som request-body med `Content-Type: application/jose` til endepunktet for API-et du bruker (`/api/frikortsporring/helseid/v1` eller `/api/frikortsporring/leverandortilgang/v1`):
 
 ```http
 POST /api/frikortsporring/helseid/v1 HTTP/1.1

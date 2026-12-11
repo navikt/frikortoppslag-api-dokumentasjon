@@ -36,6 +36,15 @@ info:
     
     HelseId-token **må** bruke DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449)).
 
+    Det finnes to API-er i HelseID med hver sin `resource` og scope:
+
+    | Endepunkt | HelseID-API | resource | scope |
+    |---|---|---|---|
+    | `/api/frikortsporring/helseid/v1` (+ `/klientstatus`) | Helsedirektoratets API for frikortspørring | `hdir:frikortsporring` | `hdir:frikortsporring/read` |
+    | `/api/frikortsporring/leverandortilgang/v1` | Helsedirektoratets API for frikortspørring leverandørtilgang | `hdir:frikortsporring-leverandortilgang` | `hdir:frikortsporring-leverandortilgang/read` |
+
+    Et token gir kun tilgang til endepunktene for sitt API.
+
     ## Kryptering av request
 
     Request-body **skal** krypteres med JWE (JSON Web Encryption) i henhold til
@@ -244,6 +253,155 @@ paths:
                 melding: "En uventet feil oppstod. Oppgi correlationId ved support-henvendelse"
                 timestamp: "1716283200000"
 
+  /api/frikortsporring/leverandortilgang/v1:
+    post:
+      tags:
+        - Egenandelsfritak
+      summary: Oppslag av egenandelsfritak med leverandørtilgang (HelseID client credentials med DPoP)
+      operationId: hentEgenandelsfritakstatusMedLeverandortilgang
+      description: |
+        Oppslag for EPJ-leverandører på vegne av en behandler med personlig avtale om direkte
+        oppgjør med Helfo. Krever ikke innlogget bruker; klienten bruker HelseID
+        `client_credentials` med `resource=hdir:frikortsporring-leverandortilgang`
+        og scope `hdir:frikortsporring-leverandortilgang/read`.
+
+        Behandleren oppgis i `behandlerIdent` i den krypterte payloaden. Avtalekontrollen gjøres
+        kun mot personlig avtale for `behandlerIdent`. Avtale på virksomhet gir ikke tilgang.
+
+        Leverandøren er ansvarlig for at `behandlerIdent` er korrekt, og for å logge hvilken
+        person (f.eks. helsesekretær) som utførte oppslaget på vegne av behandleren.
+      security:
+        - HelseIdDpop: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - in: header
+          name: DPoP
+          required: true
+          schema:
+            type: string
+          description: |
+            DPoP-bevis (Demonstrating Proof of Possession) i henhold til RFC 9449.
+            Må være bundet til gjeldende request-URI og HTTP-metode.
+          example: "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7..."
+      requestBody:
+        required: true
+        description: JWE-kryptert JSON-payload (se `LeverandortilgangRequest` for innhold)
+        content:
+          application/jose:
+            schema:
+              $ref: '#/components/schemas/JweCompactSerialization'
+            example: "eyJhbGciOiJSU0EtT0FFUC0yNTYiLCJlbmMiOiJBMjU2R0NNIn0...."
+      responses:
+        '200':
+          description: Vellykket oppslag
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgenandelsfritakstatusResponse'
+        '400':
+          description: Ugyldig request
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+              examples:
+                ugyldigJwe:
+                  summary: Ugyldig JWE
+                  value:
+                    correlationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                    feilkode: "UGYLDIG_REQUEST"
+                    melding: "Request-body er ikke gyldig JWE Compact Serialization"
+                    timestamp: "1716283200000"
+                behandlerIdentMangler:
+                  summary: behandlerIdent mangler
+                  value:
+                    correlationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                    feilkode: "UGYLDIG_REQUEST"
+                    melding: "Valideringsfeil: 'behandlerIdent' mangler"
+                    timestamp: "1716283200000"
+        '401':
+          description: Autentisering feilet
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+              example:
+                correlationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                feilkode: "AUTENTISERING_FEILET"
+                melding: "JWT-token er ugyldig eller utløpt"
+                timestamp: "1716283200000"
+        '403':
+          description: |
+            Konsument har ikke tilgang. Token mangler riktig audience/scope for leverandørtilgang,
+            eller `behandlerIdent` har ikke aktiv personlig avtale med Helfo.
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+              example:
+                correlationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                feilkode: "INGEN_TILGANG"
+                melding: "Konsument har ikke en aktiv avtale med Helfo som gir tilgang til dette APIet"
+                timestamp: "1716283200000"
+        '404':
+          description: Ukjent API-path
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+        '405':
+          description: Metode ikke tillatt
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Allow:
+              description: HTTP-metodene som er tillatt for dette endepunktet
+              schema:
+                type: string
+              example: POST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+        '429':
+          description: For mange forespørsler
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              description: Antall sekunder konsumenten bør vente før neste forsøk
+              schema:
+                type: integer
+              example: 5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+        '500':
+          description: Intern feil
+          headers:
+            Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeilResponse'
+
   /api/frikortsporring/helseid/v1/klientstatus:
     post:
       tags:
@@ -255,6 +413,8 @@ paths:
         uten å gjøre oppslag på ekte borgere.
 
         Endepunktet er ment å brukes til oppsett eller manuell kontroll og feilsøking, ikke automatiserte kall.
+
+        Klientstatus gjelder kun API-et `hdir:frikortsporring` (`/api/frikortsporring/helseid/v1`).
 
         Endepunktet validerer hele kjeden — autentisering, kryptering og avtaleforhold — og
         returnerer status for hver enkelt sjekk.
@@ -538,6 +698,50 @@ components:
         - borgerIdent: "12345678901"
           tjenestetypeKode: "LE"
           tjenestedato: "2026-06-15"
+
+    LeverandortilgangRequest:
+      type: object
+      description: |
+        Payload for oppslag med leverandørtilgang. Klartekst-innholdet i den krypterte
+        JWE-payloaden. Som `EgenandelsfritakstatusRequest`, men med påkrevd `behandlerIdent`.
+      required:
+        - borgerIdent
+        - tjenestetypeKode
+        - tjenestedato
+        - behandlerIdent
+      properties:
+        borgerIdent:
+          type: string
+          description: |
+            Fødselsnummer (11 siffer) eller D-nummer (11 siffer) for borgeren det gjøres
+            oppslag for.
+          pattern: '^\d{11}$'
+          examples:
+            - "12345678901"
+        tjenestetypeKode:
+          $ref: '#/components/schemas/TjenestetypeKode'
+        tjenestedato:
+          type: string
+          format: date
+          description: |
+            Dato for behandlingen det gjøres oppslag for (ISO 8601, YYYY-MM-DD).
+            Fritaksstatus vurderes for denne datoen.
+          examples:
+            - "2026-06-15"
+        behandlerIdent:
+          type: string
+          description: |
+            Fødselsnummer eller D-nummer til behandleren med personlig avtale med Helfo som
+            oppslaget gjøres på vegne av. Ikke identen til personen som utfører oppslaget
+            (f.eks. helsesekretær), dersom det er en annen enn behandleren.
+          pattern: '^\d{11}$'
+          examples:
+            - "10987654321"
+      examples:
+        - borgerIdent: "12345678901"
+          tjenestetypeKode: "LE"
+          tjenestedato: "2026-06-15"
+          behandlerIdent: "10987654321"
 
     TjenestetypeKode:
       type: string

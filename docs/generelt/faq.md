@@ -31,16 +31,31 @@
     Nei. API-et krever DPoP-baserte tokens. Vanlige Bearer-tokens blir avvist.
 
 ??? question "Hva er `resource`-parameteren, og er den lik i test og produksjon?"
-    `resource`-parameteren sendes med i token-forespørselen til HelseID (RFC 8707) og gir et audience-avgrenset token mot API-et. Den **må** settes til `hdir:frikortsporring`. Verdien er den samme i både test og produksjon. Merk at dette er noe annet enn scope (`hdir:frikortsporring/read`).
+    `resource`-parameteren sendes med i token-forespørselen til HelseID og gir et audience-avgrenset token mot API-et. Den **må** settes til `hdir:frikortsporring` for Frikortspørring og `hdir:frikortsporring-leverandortilgang` for leverandørtilgang. Verdien er den samme i både test og produksjon. Merk at dette er noe annet enn scope (`hdir:frikortsporring/read` / `hdir:frikortsporring-leverandortilgang/read`).
 
 ??? question "Hvordan registrerer jeg en klient i HelseID?"
-    Opprett en klient i [NHNs selvbetjeningsportal](https://utviklerportal.nhn.no/informasjonstjenester/helseid/) med tilgang til API-et «Helsedirektoratets API for frikortspørring» og scope `hdir:frikortsporring/read`.
+    Opprett en klient i HelseID Selvbetjening og be om tilgang til riktig API og scope. Frikortsporring leverandortilgang-APIet må godkjennes av oss. Frikortsporring-APIet trenger ikke godkjenning. Fri. Se [Søke om tilgang i HelseID Selvbetjening](../index.md#soke-om-tilgang).
+
+??? question "Hvilket API skal jeg bruke – Frikortspørring eller leverandørtilgang?"
+    Se [Velg riktig API](../index.md#velg-riktig-api). Virksomheter med avtale på organisasjonsnummer (f.eks. apotek) og behandlere som selv er innlogget, kan bruke **Frikortspørring**. EPJ-leverandører som gjør oppslag på vegne av behandlere med personlig avtale, f.eks. når en helsesekretær gjør oppslaget, skal bruke **Frikortspørring leverandørtilgang**.
+
+??? question "Hvorfor får helsesekretæren vår 403 når hun gjør oppslag?"
+    På **Frikortspørring** kontrolleres avtalen mot `pid` til den innloggede brukeren. En helsesekretær har ikke egen avtale med Helfo, og oppslaget avvises. Bruk **Frikortspørring leverandørtilgang** og oppgi behandlerens ident i `behandlerIdent`. Se [Begrensninger med innlogget bruker](../index.md#begrensninger-med-innlogget-bruker).
+
+??? question "Kan jeg bruke samme token til begge API-ene?"
+    Nei. Hvert API har egen `resource` og eget scope, og tokenet må ha ett audience. Be om ett token per API.
+
+??? question "Hvem logger hvem som gjorde oppslaget ved leverandørtilgang?"
+    Leverandøren. NAV ser bare klienten og `behandlerIdent`. Leverandøren er pålagt å logge hvem som faktisk utførte oppslaget, slik at det kan etterprøves. Se [Leverandørens ansvar](../index.md#leverandorens-ansvar).
+
+??? question "Gir avtale på virksomhet tilgang til leverandørtilgang?"
+    Nei. Leverandørtilgang kontrollerer kun personlig avtale for `behandlerIdent`. Virksomheter med avtale på organisasjonsnummer skal bruke **Frikortspørring**.
 
 ??? question "Hva er forskjellen på personlig avtale og avtale på virksomhet?"
-    Personlig avtale brukes når oppslaget gjøres på innlogget bruker, mens avtale på virksomhet brukes når oppslaget gjøres på organisasjonsnummer.  Se [forutsetningene på forsiden](../index.md#avtaler-for-helseaktører) for mer.
+    Personlig avtale brukes når oppslaget gjøres på innlogget bruker, mens avtale på virksomhet brukes når oppslaget gjøres på organisasjonsnummer.  Se [forutsetningene på forsiden](../index.md#avtaler-for-helseaktorer) for mer.
 
 ??? question "Hvilken HelseID-flyt skal jeg bruke?"
-    Bruk `authorization_code` for personlig avtale og `client_credentials` for avtale på virksomhet. Se også [HelseIDs token-endepunkt](https://utviklerportal.nhn.no/informasjonstjenester/helseid/bruksmoenstre-og-eksempelkode/bruk-av-helseid/docs/teknisk-referanse/endepunkt/token-endepunktet_no_nbmd) for detaljene.
+    På Frikortspørring: `authorization_code` for personlig avtale og `client_credentials` for avtale på virksomhet. På leverandørtilgang: alltid `client_credentials`. Se også [HelseIDs token-endepunkt](https://utviklerportal.nhn.no/informasjonstjenester/helseid/bruksmoenstre-og-eksempelkode/bruk-av-helseid/docs/teknisk-referanse/endepunkt/token-endepunktet_no_nbmd) for detaljene.
 
 ??? question "Hvordan får jeg riktig testdata for avtalekontrollen?"
     For å komme gjennom avtalekontrollen må aktøren finnes i Helfos avtaleregister. Ved avtale på virksomhet må organisasjonsnummeret legges til, mens aktører med personlig avtale (typisk tannlege og lege) selv må opprette avtalen på personens fødselsnummer (`pid`-claimet). Kuhr har publisert en veiledning: [testdata.md](https://github.com/navikt/kuhr-krav-api-dokumentasjon/blob/main/testdata.md). Se også [Testdata for avtalekontroll på forsiden](../index.md#testdata-for-avtalekontroll). Dersom dere skal ha personlig avtale i produksjon, anbefaler vi å sette den opp i testmiljøet også, slik at integrasjonen testes med riktig oppsett.

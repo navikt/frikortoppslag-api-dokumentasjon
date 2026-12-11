@@ -9,6 +9,7 @@ nav = [
     { "Kryptering av request" = "kryptering_av_request.md" },
     { "Endepunkter" = [
         { "Hent egenandelsfritakstatus" = "endepunkter/hent_frikortstatus.md" },
+        { "Hent egenandelsfritakstatus – leverandørtilgang" = "endepunkter/hent_frikortstatus_leverandortilgang.md" },
         { "Klientstatus" = "endepunkter/klientstatus.md" },
         { "Hent JWK" = "endepunkter/jwk.md" },
     ] },
